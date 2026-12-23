@@ -275,7 +275,7 @@ ${senha('tp-senha', 'current-password', 'Senha')}
     if (!error && local && dono === user.id && ls.get(K_PEND) === '1' && data && baseLocal && String(data.versao) !== baseLocal) {
       // a conta mudou em outro aparelho enquanto este estava sem internet: vale a nuvem, e guardamos uma cópia do aparelho
       ls.set(K_COPIA, local); ls.del(K_PEND); ls.del(K_BASE);
-      setTimeout(() => avisa('Sua conta foi alterada em outro aparelho. As mudanças feitas aqui sem internet ficaram guardadas só neste aparelho.', false), 500);
+      setTimeout(() => avisa('Sua conta foi alterada em outro aparelho, então mantivemos a versão da nuvem. As mudanças feitas aqui sem internet não foram enviadas.', false), 500);
     } else if (!error && local && dono === user.id && ls.get(K_PEND) === '1') {
       try {
         const d = JSON.parse(local);
@@ -440,7 +440,12 @@ ${senha('tp-senha', 'current-password', 'Senha')}
     if (r.demorou) {
       r = { data: {}, error: { name: 'AuthRetryableFetchError', message: 'demorou' } };
       // quando a conexão responder, troca a cópia do aparelho pelos dados da nuvem
-      sessaoReal.then(x => { if (offline && x.data && x.data.session) entrar(x.data.session.user).catch(() => {}); });
+      sessaoReal.then(x => {
+        if (!offline) return;
+        if (x.data && x.data.session) return entrar(x.data.session.user).catch(() => {});
+        const rede = x.error && /retryable|fetch|network|load failed/i.test((x.error.name || '') + ' ' + (x.error.message || ''));
+        if (!rede && navigator.onLine) { limpaAparelho(); location.replace(SITE); } // sessão revogada: não deixa os dados à mostra
+      });
     }
     const sessao = r.data && r.data.session;
     if (new URLSearchParams(location.search).has('code')) history.replaceState(null, '', SITE + (recuperar ? '?recuperar=1' : ''));
